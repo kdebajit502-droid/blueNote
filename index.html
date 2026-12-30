@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BlueNote - Digital Engineering Notebook</title>
+
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+
+    <main class="app">
+
+        <!-- Top Toolbar -->
+        <header class="toolbar">
+
+            <!-- App Name -->
+            <div class="logo">
+                <h2>BlueNote</h2>
+            </div>
+
+
+            <!-- Drawing Tools -->
+            <nav class="tools">
+
+                <button
+                    id="pen-tool"
+                    class="active"
+                    title="Pen"
+                    type="button">
+                    Pen
+                </button>
+
+                <button
+                    id="eraser-tool"
+                    title="Eraser"
+                    type="button">
+                    Eraser
+                </button>
+
+            </nav>
+
+
+        </header>
+
+
+        <!-- Main Drawing Workspace -->
+        <section class="workspace">
+
+            <canvas id="drawing-canvas">
+
+                Your browser does not support HTML Canvas.
+
+            </canvas>
+
+        </section>
+
+
+    </main>
+
+
+    <!-- JavaScript -->
+    <script src="./script.js"></script>
+
+</body>
+</html>
