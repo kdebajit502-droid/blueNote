@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -23,45 +22,71 @@
                 <h2>BlueNote</h2>
             </div>
 
-
             <!-- Drawing Tools -->
             <nav class="tools">
 
-                <button
-                    id="pen-tool"
+                <button id="pen-tool"
                     class="active"
                     title="Pen"
                     type="button">
                     Pen
                 </button>
 
-                <button
-                    id="eraser-tool"
+                <button id="eraser-tool"
                     title="Eraser"
                     type="button">
                     Eraser
                 </button>
 
+                <button id="text-tool"
+                    title="Text"
+                    type="button">
+                    Text
+                </button>
+
             </nav>
 
+            <!-- Editing Actions -->
+            <nav class="actions">
+
+                <button id="undo-btn"
+                    title="Undo (Ctrl + Z)"
+                    type="button">
+                    Undo
+                </button>
+
+                <button id="redo-btn"
+                    title="Redo (Ctrl + Y)"
+                    type="button">
+                    Redo
+                </button>
+
+                <button id="clear-btn"
+                    title="Clear All"
+                    type="button">
+                    Clear All
+                </button>
+
+                <button id="export-btn"
+                    title="Export as PNG"
+                    type="button">
+                    Export PNG
+                </button>
+
+            </nav>
 
         </header>
-
 
         <!-- Main Drawing Workspace -->
         <section class="workspace">
 
             <canvas id="drawing-canvas">
-
                 Your browser does not support HTML Canvas.
-
             </canvas>
 
         </section>
 
-
     </main>
-
 
     <!-- JavaScript -->
     <script src="./script.js"></script>
