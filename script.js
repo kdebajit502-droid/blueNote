@@ -1,12 +1,18 @@
 
 // ==========================================
 // BLUENOTE - DIGITAL ENGINEERING NOTEBOOK
+// RESPONSIVE HAMBURGER + DRAWING ENGINE
+// BLUE BACKGROUND + WHITE DRAWINGS
 // ==========================================
 
 
-// ===== DOM ELEMENTS =====
+// ==========================================
+// 1. DOM ELEMENTS
+// ==========================================
 
-const canvas = document.getElementById("drawing-canvas");
+const $ = id => document.getElementById(id);
+
+const canvas = $("drawing-canvas");
 
 if (!canvas) {
     throw new Error("Drawing canvas not found!");
@@ -14,74 +20,57 @@ if (!canvas) {
 
 const ctx = canvas.getContext("2d");
 
-const penButton = document.getElementById("pen-tool");
-const eraserButton = document.getElementById("eraser-tool");
-const textButton = document.getElementById("text-tool");
+if (!ctx) {
+    throw new Error("Canvas context unavailable!");
+}
 
-const lineButton = document.getElementById("line-tool");
-const rectButton = document.getElementById("rect-tool");
-const circleButton = document.getElementById("circle-tool");
-const triangleButton = document.getElementById("triangle-tool");
+const elements = {
 
-const undoButton = document.getElementById("undo-btn");
-const redoButton = document.getElementById("redo-btn");
-const clearButton = document.getElementById("clear-btn");
-const exportButton = document.getElementById("export-btn");
+    pen: $("pen-tool"),
+    eraser: $("eraser-tool"),
+    text: $("text-tool"),
 
+    line: $("line-tool"),
+    rectangle: $("rect-tool"),
+    circle: $("circle-tool"),
+    triangle: $("triangle-tool"),
 
-// ===== SIZE CONTROLS =====
+    undo: $("undo-btn"),
+    redo: $("redo-btn"),
+    clear: $("clear-btn"),
+    export: $("export-btn"),
 
-const penSizeInput = document.getElementById("pen-size");
-const eraserSizeInput = document.getElementById("eraser-size");
+    penSize: $("pen-size"),
+    eraserSize: $("eraser-size"),
 
-const penSizeValue = document.getElementById("pen-size-value");
-const eraserSizeValue = document.getElementById("eraser-size-value");
+    penValue: $("pen-size-value"),
+    eraserValue: $("eraser-size-value"),
 
-const penSizeControl = document.getElementById("pen-size-control");
-const eraserSizeControl = document.getElementById("eraser-size-control");
+    penControl: $("pen-size-control"),
+    eraserControl: $("eraser-size-control"),
+
+    menuToggle: $("menu-toggle"),
+    toolsContainer: $("drawing-tools")
+};
 
 
 // ==========================================
-// CANVAS SETTINGS
+// 2. SETTINGS
 // ==========================================
 
 const BACKGROUND_COLOR = "#174EA6";
+const PEN_COLOR = "#FFFFFF";
 
-let dpr = window.devicePixelRatio || 1;
-
-let canvasInitialized = false;
-
-let currentTool = "pen";
-let drawingTool = null;
-
-let isDrawing = false;
-
-let startPosition = null;
-let lastPosition = null;
-
-
-// ==========================================
-// PEN SETTINGS
-// ==========================================
+const MAX_HISTORY = 30;
 
 const pen = {
-    color: "#FFFFFF",
-    size: 2
+    color: PEN_COLOR,
+    size: Number(elements.penSize.value) || 2
 };
-
-
-// ==========================================
-// ERASER SETTINGS
-// ==========================================
 
 const eraser = {
-    size: 20
+    size: Number(elements.eraserSize.value) || 20
 };
-
-
-// ==========================================
-// LINE & SHAPE ASSIST SETTINGS
-// ==========================================
 
 const assist = {
     enabled: true,
@@ -90,33 +79,145 @@ const assist = {
     perfectShapes: true
 };
 
-let shiftPressed = false;
-
-
-// ==========================================
-// TOOL COLLECTION
-// ==========================================
-
-const toolButtons = {
-    pen: penButton,
-    eraser: eraserButton,
-    text: textButton,
-    line: lineButton,
-    rectangle: rectButton,
-    circle: circleButton,
-    triangle: triangleButton
-};
-
-const shapeTools = [
+const shapeTools = new Set([
     "line",
     "rectangle",
     "circle",
     "triangle"
-];
+]);
+
+const toolButtons = {
+
+    pen: elements.pen,
+    eraser: elements.eraser,
+    text: elements.text,
+
+    line: elements.line,
+    rectangle: elements.rectangle,
+    circle: elements.circle,
+    triangle: elements.triangle
+
+};
 
 
 // ==========================================
-// SHAPE PREVIEW LAYER
+// 3. STATE
+// ==========================================
+
+let currentTool = "pen";
+let drawingTool = null;
+
+let isDrawing = false;
+let shiftPressed = false;
+
+let startPosition = null;
+let lastPosition = null;
+
+let canvasBounds = null;
+let dpr = window.devicePixelRatio || 1;
+
+let resizeFrame = 0;
+let previewFrame = 0;
+
+let pendingPosition = null;
+let canvasInitialized = false;
+
+
+// ==========================================
+// 4. HAMBURGER MENU
+// ==========================================
+
+const menuToggle = elements.menuToggle;
+const toolsContainer = elements.toolsContainer;
+
+function openToolMenu() {
+
+    toolsContainer.classList.add("menu-open");
+
+    menuToggle.setAttribute("aria-expanded", "true");
+    menuToggle.setAttribute(
+        "aria-label",
+        "Close drawing tools"
+    );
+
+    menuToggle.querySelector(".menu-icon").textContent = "✕";
+}
+
+function closeToolMenu() {
+
+    toolsContainer.classList.remove("menu-open");
+
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute(
+        "aria-label",
+        "Open drawing tools"
+    );
+
+    menuToggle.querySelector(".menu-icon").textContent = "☰";
+}
+
+function toggleToolMenu() {
+
+    const isOpen =
+        toolsContainer.classList.contains("menu-open");
+
+    if (isOpen) {
+        closeToolMenu();
+    } else {
+        openToolMenu();
+    }
+}
+
+// Hamburger button
+menuToggle.addEventListener("click", toggleToolMenu);
+
+// Close after selecting a tool
+toolsContainer.addEventListener("click", event => {
+
+    if (event.target.closest("button")) {
+        closeToolMenu();
+    }
+
+});
+
+// Close after clicking outside
+document.addEventListener("pointerdown", event => {
+
+    const clickedMenu =
+        toolsContainer.contains(event.target);
+
+    const clickedToggle =
+        menuToggle.contains(event.target);
+
+    if (!clickedMenu && !clickedToggle) {
+        closeToolMenu();
+    }
+
+});
+
+// Close with Escape
+document.addEventListener("keydown", event => {
+
+    if (event.key === "Escape") {
+        closeToolMenu();
+    }
+
+});
+
+// Close when switching to desktop
+const menuMediaQuery = window.matchMedia("(min-width: 1101px)");
+
+menuMediaQuery.addEventListener("change", event => {
+
+    if (event.matches) {
+        closeToolMenu();
+    }
+
+});
+
+
+// ==========================================
+// 5. PREVIEW CANVAS
 // ==========================================
 
 const previewCanvas = document.createElement("canvas");
@@ -128,26 +229,20 @@ if (getComputedStyle(canvasParent).position === "static") {
     canvasParent.style.position = "relative";
 }
 
-previewCanvas.style.position = "absolute";
-previewCanvas.style.pointerEvents = "none";
-previewCanvas.style.zIndex = "1";
-previewCanvas.style.display = "block";
+Object.assign(previewCanvas.style, {
+
+    position: "absolute",
+    pointerEvents: "none",
+    zIndex: "1",
+    display: "block"
+
+});
 
 canvasParent.appendChild(previewCanvas);
 
 
 // ==========================================
-// HISTORY VARIABLES
-// ==========================================
-
-let history = [];
-let historyIndex = -1;
-
-const MAX_HISTORY = 50;
-
-
-// ==========================================
-// CONFIGURE CONTEXT
+// 6. CONTEXT CONFIGURATION
 // ==========================================
 
 function configureContext(context) {
@@ -157,14 +252,30 @@ function configureContext(context) {
 
 }
 
+configureContext(ctx);
+configureContext(previewCtx);
+
 
 // ==========================================
-// HISTORY FUNCTIONS
+// 7. HISTORY SYSTEM
 // ==========================================
+
+const history = [];
+
+let historyIndex = -1;
+
+function updateHistoryButtons() {
+
+    elements.undo.disabled = historyIndex <= 0;
+
+    elements.redo.disabled =
+        historyIndex >= history.length - 1;
+
+}
 
 function saveHistory() {
 
-    history = history.slice(0, historyIndex + 1);
+    history.splice(historyIndex + 1);
 
     const snapshot = ctx.getImageData(
         0,
@@ -185,6 +296,21 @@ function saveHistory() {
 
 }
 
+function restoreHistory() {
+
+    if (historyIndex < 0) return;
+
+    ctx.putImageData(
+        history[historyIndex],
+        0,
+        0
+    );
+
+    clearPreview();
+
+    updateHistoryButtons();
+
+}
 
 function undo() {
 
@@ -195,7 +321,6 @@ function undo() {
     restoreHistory();
 
 }
-
 
 function redo() {
 
@@ -208,51 +333,42 @@ function redo() {
 }
 
 
-function restoreHistory() {
-
-    const snapshot = history[historyIndex];
-
-    ctx.putImageData(snapshot, 0, 0);
-
-    updateHistoryButtons();
-
-}
-
-
-function updateHistoryButtons() {
-
-    undoButton.disabled = historyIndex <= 0;
-
-    redoButton.disabled = historyIndex >= history.length - 1;
-
-}
-
-
 // ==========================================
-// PREVIEW CANVAS RESIZING
+// 8. PREVIEW CANVAS RESIZING
 // ==========================================
 
-function resizePreviewCanvas(rect) {
+function resizePreview(rect) {
 
-    previewCanvas.width = Math.round(rect.width * dpr);
-    previewCanvas.height = Math.round(rect.height * dpr);
+    previewCanvas.width =
+        Math.round(rect.width * dpr);
 
-    previewCanvas.style.width = `${rect.width}px`;
-    previewCanvas.style.height = `${rect.height}px`;
+    previewCanvas.height =
+        Math.round(rect.height * dpr);
 
-    previewCanvas.style.left = `${canvas.offsetLeft}px`;
-    previewCanvas.style.top = `${canvas.offsetTop}px`;
+    previewCanvas.style.width =
+        `${rect.width}px`;
 
-    previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    previewCanvas.style.height =
+        `${rect.height}px`;
+
+    previewCanvas.style.left =
+        `${canvas.offsetLeft}px`;
+
+    previewCanvas.style.top =
+        `${canvas.offsetTop}px`;
+
+    previewCtx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+    );
 
     configureContext(previewCtx);
 
 }
-
-
-// ==========================================
-// CLEAR SHAPE PREVIEW
-// ==========================================
 
 function clearPreview() {
 
@@ -267,7 +383,7 @@ function clearPreview() {
 
 
 // ==========================================
-// CANVAS RESIZING
+// 9. CANVAS RESIZING
 // ==========================================
 
 function resizeCanvas() {
@@ -276,40 +392,73 @@ function resizeCanvas() {
 
     if (!rect.width || !rect.height) return;
 
-    const oldCanvas = document.createElement("canvas");
+    const newDpr = window.devicePixelRatio || 1;
 
-    oldCanvas.width = canvas.width;
-    oldCanvas.height = canvas.height;
+    const newWidth = Math.round(rect.width * newDpr);
+    const newHeight = Math.round(rect.height * newDpr);
 
-    const oldCtx = oldCanvas.getContext("2d");
+    // Avoid unnecessary resets
+    if (
+        canvasInitialized &&
+        canvas.width === newWidth &&
+        canvas.height === newHeight &&
+        dpr === newDpr
+    ) {
 
-    if (oldCanvas.width && oldCanvas.height) {
-        oldCtx.drawImage(canvas, 0, 0);
+        canvasBounds = rect;
+        return;
+
     }
 
-    dpr = window.devicePixelRatio || 1;
+    // Preserve previous artwork
+    let oldCanvas = null;
 
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
+    if (canvasInitialized && canvas.width && canvas.height) {
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        oldCanvas = document.createElement("canvas");
+
+        oldCanvas.width = canvas.width;
+        oldCanvas.height = canvas.height;
+
+        oldCanvas.getContext("2d").drawImage(
+            canvas,
+            0,
+            0
+        );
+
+    }
+
+    dpr = newDpr;
+
+    canvas.width = newWidth;
+    canvas.height = newHeight;
+
+    ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+    );
 
     configureContext(ctx);
 
-    if (!canvasInitialized) {
+    // Paint blue background
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
 
-        ctx.fillStyle = BACKGROUND_COLOR;
+    ctx.fillStyle = BACKGROUND_COLOR;
 
-        ctx.fillRect(
-            0,
-            0,
-            rect.width,
-            rect.height
-        );
+    ctx.fillRect(
+        0,
+        0,
+        rect.width,
+        rect.height
+    );
 
-        canvasInitialized = true;
-
-    } else if (oldCanvas.width && oldCanvas.height) {
+    // Restore previous artwork
+    if (oldCanvas) {
 
         ctx.drawImage(
             oldCanvas,
@@ -325,11 +474,16 @@ function resizeCanvas() {
 
     }
 
+    canvasInitialized = true;
+
+    canvasBounds = rect;
+
+    resizePreview(rect);
+
     clearPreview();
 
-    resizePreviewCanvas(rect);
-
-    history = [];
+    // Previous history snapshots have old dimensions
+    history.length = 0;
     historyIndex = -1;
 
     saveHistory();
@@ -338,45 +492,53 @@ function resizeCanvas() {
 
 
 // ==========================================
-// INITIALIZE CANVAS
+// 10. POSITION
 // ==========================================
 
-resizeCanvas();
+function getPosition(event) {
+
+    if (!canvasBounds) {
+        canvasBounds = canvas.getBoundingClientRect();
+    }
+
+    return {
+
+        x: event.clientX - canvasBounds.left,
+        y: event.clientY - canvasBounds.top
+
+    };
+
+}
 
 
 // ==========================================
-// TOOL SELECTION
+// 11. TOOL SELECTION
 // ==========================================
 
 function selectTool(tool) {
 
+    if (!toolButtons[tool]) return;
+
     currentTool = tool;
 
-    Object.entries(toolButtons).forEach(([name, button]) => {
-
-        if (!button) return;
+    for (const [name, button] of Object.entries(toolButtons)) {
 
         button.classList.toggle(
             "active",
             name === tool
         );
 
-    });
-
-    document.querySelectorAll(".size-control").forEach(control => {
-
-        control.classList.remove("visible");
-
-    });
-
-    const controls = {
-        pen: penSizeControl,
-        eraser: eraserSizeControl
-    };
-
-    if (controls[tool]) {
-        controls[tool].classList.add("visible");
     }
+
+    elements.penControl.classList.toggle(
+        "visible",
+        tool === "pen"
+    );
+
+    elements.eraserControl.classList.toggle(
+        "visible",
+        tool === "eraser"
+    );
 
     canvas.classList.toggle(
         "text-mode",
@@ -388,100 +550,74 @@ function selectTool(tool) {
         tool === "text" ? "text" :
         "crosshair";
 
+    closeToolMenu();
+
 }
 
 
 // ==========================================
-// TOOL BUTTON EVENTS
+// 12. TOOL BUTTON EVENTS
 // ==========================================
 
-penButton.addEventListener("click", () => selectTool("pen"));
+for (const [tool, button] of Object.entries(toolButtons)) {
 
-eraserButton.addEventListener("click", () => selectTool("eraser"));
+    button.addEventListener("click", () => {
 
-textButton.addEventListener("click", () => selectTool("text"));
+        selectTool(tool);
 
-lineButton.addEventListener("click", () => selectTool("line"));
+    });
 
-rectButton.addEventListener("click", () => selectTool("rectangle"));
-
-circleButton.addEventListener("click", () => selectTool("circle"));
-
-triangleButton.addEventListener("click", () => selectTool("triangle"));
+}
 
 
 // ==========================================
-// SIZE CONTROLS
+// 13. SIZE CONTROLS
 // ==========================================
 
-penSizeInput.addEventListener("input", () => {
+elements.penSize.addEventListener("input", () => {
 
-    pen.size = Number(penSizeInput.value);
+    pen.size = Number(elements.penSize.value);
 
-    penSizeValue.textContent = `${pen.size}px`;
+    elements.penValue.textContent =
+        `${pen.size}px`;
+
+});
+
+elements.eraserSize.addEventListener("input", () => {
+
+    eraser.size = Number(elements.eraserSize.value);
+
+    elements.eraserValue.textContent =
+        `${eraser.size}px`;
 
 });
 
 
-eraserSizeInput.addEventListener("input", () => {
-
-    eraser.size = Number(eraserSizeInput.value);
-
-    eraserSizeValue.textContent = `${eraser.size}px`;
-
-});
-
-
 // ==========================================
-// APPLY TOOL STYLE
+// 14. STROKE STYLE
 // ==========================================
 
 function applyStrokeStyle(context, tool) {
 
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
     context.globalAlpha = 1;
 
-    if (tool === "eraser") {
+    context.globalCompositeOperation = "source-over";
 
-        context.globalCompositeOperation = "source-over";
+    context.strokeStyle =
+        tool === "eraser"
+            ? BACKGROUND_COLOR
+            : pen.color;
 
-        context.strokeStyle = BACKGROUND_COLOR;
-
-        context.lineWidth = eraser.size;
-
-    } else {
-
-        context.globalCompositeOperation = "source-over";
-
-        context.strokeStyle = pen.color;
-
-        context.lineWidth = pen.size;
-
-    }
+    context.lineWidth =
+        tool === "eraser"
+            ? eraser.size
+            : pen.size;
 
 }
 
 
 // ==========================================
-// POINTER POSITION
-// ==========================================
-
-function getPosition(event) {
-
-    const rect = canvas.getBoundingClientRect();
-
-    return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top
-    };
-
-}
-
-
-// ==========================================
-// LINE & SHAPE ASSIST ENGINE
+// 15. SHAPE ASSIST
 // ==========================================
 
 function getAssistedEnd(start, end, tool) {
@@ -493,13 +629,10 @@ function getAssistedEnd(start, end, tool) {
     const dx = end.x - start.x;
     const dy = end.y - start.y;
 
-    const distance = Math.hypot(dx, dy);
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
 
-    if (distance === 0) return end;
-
-
-    // LINE ANGLE SNAP
-
+    // Line angle snapping
     if (
         tool === "line" &&
         (assist.angleSnap || shiftPressed)
@@ -507,66 +640,37 @@ function getAssistedEnd(start, end, tool) {
 
         const angle = Math.atan2(dy, dx);
 
-        const step = assist.angleStep * Math.PI / 180;
+        const step =
+            assist.angleStep * Math.PI / 180;
 
-        const snappedAngle =
+        const snapped =
             Math.round(angle / step) * step;
 
+        const distance = Math.hypot(dx, dy);
+
         return {
-            x: start.x + Math.cos(snappedAngle) * distance,
-            y: start.y + Math.sin(snappedAngle) * distance
+
+            x: start.x + Math.cos(snapped) * distance,
+            y: start.y + Math.sin(snapped) * distance
+
         };
 
     }
 
+    const perfect =
+        (tool === "rectangle" && shiftPressed) ||
+        (tool === "circle" && assist.perfectShapes) ||
+        (tool === "triangle" && shiftPressed);
 
-    // RECTANGLE: FREEFORM BY DEFAULT
-    // HOLD SHIFT TO DRAW A PERFECT SQUARE
+    if (perfect) {
 
-    if (tool === "rectangle" && shiftPressed) {
-
-        const size = Math.max(
-            Math.abs(dx),
-            Math.abs(dy)
-        );
+        const size = Math.max(absX, absY);
 
         return {
+
             x: start.x + Math.sign(dx || 1) * size,
             y: start.y + Math.sign(dy || 1) * size
-        };
 
-    }
-
-
-    // CIRCLE: ALWAYS PERFECT
-
-    if (tool === "circle" && assist.perfectShapes) {
-
-        const size = Math.max(
-            Math.abs(dx),
-            Math.abs(dy)
-        );
-
-        return {
-            x: start.x + Math.sign(dx || 1) * size,
-            y: start.y + Math.sign(dy || 1) * size
-        };
-
-    }
-
-
-    // TRIANGLE: SYMMETRICAL WITH SHIFT
-
-    if (tool === "triangle" && shiftPressed) {
-
-        const size = Math.max(
-            Math.abs(dx),
-            Math.abs(dy)
-        );
-
-        return {
-            x: start.x + Math.sign(dx || 1) * size,
-            y: start.y + Math.sign(dy || 1) * size
         };
 
     }
@@ -577,12 +681,16 @@ function getAssistedEnd(start, end, tool) {
 
 
 // ==========================================
-// DRAW SHAPES
+// 16. SHAPE DRAWING
 // ==========================================
 
-function drawShape(context, start, end, tool) {
+function drawShape(context, start, rawEnd, tool) {
 
-    end = getAssistedEnd(start, end, tool);
+    const end = getAssistedEnd(
+        start,
+        rawEnd,
+        tool
+    );
 
     const width = end.x - start.x;
     const height = end.y - start.y;
@@ -600,7 +708,6 @@ function drawShape(context, start, end, tool) {
 
             break;
 
-
         case "rectangle":
 
             context.rect(
@@ -611,7 +718,6 @@ function drawShape(context, start, end, tool) {
             );
 
             break;
-
 
         case "circle":
 
@@ -626,7 +732,6 @@ function drawShape(context, start, end, tool) {
             );
 
             break;
-
 
         case "triangle":
 
@@ -654,21 +759,57 @@ function drawShape(context, start, end, tool) {
     context.stroke();
 
     context.globalAlpha = 1;
-
     context.globalCompositeOperation = "source-over";
 
 }
 
 
 // ==========================================
-// START DRAWING
+// 17. PREVIEW SCHEDULING
 // ==========================================
 
-canvas.addEventListener("pointerdown", (event) => {
+function schedulePreview(position) {
+
+    pendingPosition = position;
+
+    if (previewFrame) return;
+
+    previewFrame = requestAnimationFrame(() => {
+
+        previewFrame = 0;
+
+        clearPreview();
+
+        if (isDrawing && pendingPosition) {
+
+            drawShape(
+                previewCtx,
+                startPosition,
+                pendingPosition,
+                drawingTool
+            );
+
+        }
+
+    });
+
+}
+
+
+// ==========================================
+// 18. START DRAWING
+// ==========================================
+
+canvas.addEventListener("pointerdown", event => {
 
     if (currentTool === "text") return;
 
-    if (event.button !== 0 && event.pointerType === "mouse") return;
+    if (
+        event.button !== 0 &&
+        event.pointerType === "mouse"
+    ) {
+        return;
+    }
 
     event.preventDefault();
 
@@ -683,7 +824,9 @@ canvas.addEventListener("pointerdown", (event) => {
     startPosition = position;
     lastPosition = position;
 
-    if (shapeTools.includes(drawingTool)) {
+    if (shapeTools.has(drawingTool)) {
+
+        pendingPosition = position;
 
         clearPreview();
 
@@ -693,7 +836,10 @@ canvas.addEventListener("pointerdown", (event) => {
 
     ctx.beginPath();
 
-    ctx.moveTo(position.x, position.y);
+    ctx.moveTo(
+        position.x,
+        position.y
+    );
 
     applyStrokeStyle(ctx, drawingTool);
 
@@ -704,67 +850,59 @@ canvas.addEventListener("pointerdown", (event) => {
 
     ctx.stroke();
 
-    ctx.globalAlpha = 1;
-
-    ctx.globalCompositeOperation = "source-over";
-
 });
 
 
 // ==========================================
-// CONTINUE DRAWING
+// 19. CONTINUE DRAWING
 // ==========================================
 
-canvas.addEventListener("pointermove", (event) => {
+canvas.addEventListener("pointermove", event => {
 
     if (!isDrawing) return;
 
     event.preventDefault();
 
-    const position = getPosition(event);
+    const events =
+        event.getCoalescedEvents?.() || [event];
 
-    if (shapeTools.includes(drawingTool)) {
+    for (const pointerEvent of events) {
 
-        clearPreview();
+        const position = getPosition(pointerEvent);
 
-        drawShape(
-            previewCtx,
-            startPosition,
-            position,
-            drawingTool
+        if (shapeTools.has(drawingTool)) {
+
+            schedulePreview(position);
+
+            continue;
+
+        }
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            lastPosition.x,
+            lastPosition.y
         );
 
-        return;
+        ctx.lineTo(
+            position.x,
+            position.y
+        );
+
+        applyStrokeStyle(ctx, drawingTool);
+
+        ctx.stroke();
+
+        lastPosition = position;
 
     }
-
-    ctx.beginPath();
-
-    ctx.moveTo(
-        lastPosition.x,
-        lastPosition.y
-    );
-
-    ctx.lineTo(
-        position.x,
-        position.y
-    );
-
-    applyStrokeStyle(ctx, drawingTool);
-
-    ctx.stroke();
-
-    ctx.globalAlpha = 1;
-
-    ctx.globalCompositeOperation = "source-over";
-
-    lastPosition = position;
 
 });
 
 
 // ==========================================
-// STOP DRAWING
+// 20. STOP DRAWING
 // ==========================================
 
 function stopDrawing(event, commit = true) {
@@ -775,28 +913,35 @@ function stopDrawing(event, commit = true) {
 
     const position = event
         ? getPosition(event)
-        : lastPosition;
+        : (pendingPosition || lastPosition);
 
-    isDrawing = false;
+    if (previewFrame) {
 
-    if (commit && shapeTools.includes(completedTool)) {
+        cancelAnimationFrame(previewFrame);
 
-        if (position) {
-
-            drawShape(
-                ctx,
-                startPosition,
-                position,
-                completedTool
-            );
-
-        }
+        previewFrame = 0;
 
     }
 
-    clearPreview();
+    // Commit final shape
+    if (
+        commit &&
+        shapeTools.has(completedTool) &&
+        position
+    ) {
 
-    ctx.closePath();
+        drawShape(
+            ctx,
+            startPosition,
+            position,
+            completedTool
+        );
+
+    }
+
+    isDrawing = false;
+
+    clearPreview();
 
     ctx.globalAlpha = 1;
 
@@ -804,6 +949,7 @@ function stopDrawing(event, commit = true) {
 
     startPosition = null;
     lastPosition = null;
+    pendingPosition = null;
     drawingTool = null;
 
     if (commit) {
@@ -812,20 +958,17 @@ function stopDrawing(event, commit = true) {
 
 }
 
-
-canvas.addEventListener("pointerup", (event) => {
+canvas.addEventListener("pointerup", event => {
 
     stopDrawing(event, true);
 
 });
-
 
 canvas.addEventListener("pointercancel", () => {
 
     stopDrawing(null, false);
 
 });
-
 
 canvas.addEventListener("lostpointercapture", () => {
 
@@ -835,57 +978,59 @@ canvas.addEventListener("lostpointercapture", () => {
 
 
 // ==========================================
-// SHIFT KEY SUPPORT
+// 21. SHIFT SUPPORT
 // ==========================================
 
-document.addEventListener("keydown", (event) => {
+function handleShiftChange(pressed) {
+
+    shiftPressed = pressed;
+
+    if (
+        isDrawing &&
+        shapeTools.has(drawingTool) &&
+        pendingPosition
+    ) {
+
+        schedulePreview(pendingPosition);
+
+    }
+
+}
+
+document.addEventListener("keydown", event => {
 
     if (event.key === "Shift") {
-
-        shiftPressed = true;
-
-        if (isDrawing && shapeTools.includes(drawingTool)) {
-            clearPreview();
-        }
-
+        handleShiftChange(true);
     }
 
 });
 
-
-document.addEventListener("keyup", (event) => {
+document.addEventListener("keyup", event => {
 
     if (event.key === "Shift") {
-
-        shiftPressed = false;
-
-        if (isDrawing && shapeTools.includes(drawingTool)) {
-            clearPreview();
-        }
-
+        handleShiftChange(false);
     }
 
 });
-
 
 window.addEventListener("blur", () => {
 
-    shiftPressed = false;
+    handleShiftChange(false);
 
 });
 
 
 // ==========================================
-// TEXT TOOL
+// 22. TEXT TOOL
 // ==========================================
 
-canvas.addEventListener("click", (event) => {
+canvas.addEventListener("click", event => {
 
     if (currentTool !== "text") return;
 
-    const text = prompt("Enter your text:");
+    const value = prompt("Enter your text:");
 
-    if (text === null || text.trim() === "") return;
+    if (!value?.trim()) return;
 
     const position = getPosition(event);
 
@@ -900,7 +1045,7 @@ canvas.addEventListener("click", (event) => {
     ctx.textBaseline = "top";
 
     ctx.fillText(
-        text,
+        value,
         position.x,
         position.y
     );
@@ -911,46 +1056,39 @@ canvas.addEventListener("click", (event) => {
 
 
 // ==========================================
-// UNDO / REDO BUTTONS
+// 23. UNDO / REDO
 // ==========================================
 
-undoButton.addEventListener("click", undo);
+elements.undo.addEventListener("click", undo);
 
-redoButton.addEventListener("click", redo);
+elements.redo.addEventListener("click", redo);
 
 
 // ==========================================
-// CLEAR ALL
+// 24. CLEAR CANVAS
 // ==========================================
 
-clearButton.addEventListener("click", () => {
+elements.clear.addEventListener("click", () => {
 
-    const confirmed = confirm(
-        "Are you sure you want to clear the entire canvas?"
-    );
-
-    if (!confirmed) return;
-
-    const rect = canvas.getBoundingClientRect();
+    if (
+        !confirm(
+            "Are you sure you want to clear the entire canvas?"
+        )
+    ) {
+        return;
+    }
 
     ctx.globalAlpha = 1;
 
     ctx.globalCompositeOperation = "source-over";
-
-    ctx.clearRect(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
 
     ctx.fillStyle = BACKGROUND_COLOR;
 
     ctx.fillRect(
         0,
         0,
-        rect.width,
-        rect.height
+        canvas.width / dpr,
+        canvas.height / dpr
     );
 
     clearPreview();
@@ -961,96 +1099,91 @@ clearButton.addEventListener("click", () => {
 
 
 // ==========================================
-// EXPORT AS PNG
+// 25. EXPORT PNG
 // ==========================================
 
-exportButton.addEventListener("click", () => {
+elements.export.addEventListener("click", () => {
 
-    const link = document.createElement("a");
+    canvas.toBlob(blob => {
 
-    link.download = "BlueNote.png";
+        if (!blob) return;
 
-    link.href = canvas.toDataURL("image/png");
+        const url = URL.createObjectURL(blob);
 
-    link.click();
+        const link = document.createElement("a");
+
+        link.download = "BlueNote.png";
+
+        link.href = url;
+
+        link.click();
+
+        setTimeout(() => {
+
+            URL.revokeObjectURL(url);
+
+        }, 1000);
+
+    }, "image/png");
 
 });
 
 
 // ==========================================
-// KEYBOARD SHORTCUTS
+// 26. KEYBOARD SHORTCUTS
 // ==========================================
 
-document.addEventListener("keydown", (event) => {
+const shortcuts = {
+
+    p: "pen",
+    e: "eraser",
+    t: "text",
+    l: "line",
+    r: "rectangle",
+    c: "circle",
+    g: "triangle"
+
+};
+
+document.addEventListener("keydown", event => {
 
     if (
         event.target.matches("input, textarea, select") ||
         event.target.isContentEditable
-    ) return;
+    ) {
+        return;
+    }
 
     const key = event.key.toLowerCase();
 
-    if (
-        (event.ctrlKey || event.metaKey) &&
-        key === "z" &&
-        !event.shiftKey
-    ) {
+    if (event.ctrlKey || event.metaKey) {
 
-        event.preventDefault();
+        if (key === "z" && !event.shiftKey) {
 
-        undo();
+            event.preventDefault();
 
-        return;
+            undo();
 
-    }
-
-    if (
-        (event.ctrlKey || event.metaKey) &&
-        (
+        } else if (
             key === "y" ||
             (key === "z" && event.shiftKey)
-        )
-    ) {
+        ) {
 
-        event.preventDefault();
+            event.preventDefault();
 
-        redo();
+            redo();
+
+        }
 
         return;
 
     }
 
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.altKey) return;
 
-    switch (key) {
+    if (shortcuts[key]) {
 
-        case "p":
-            selectTool("pen");
-            break;
-
-        case "e":
-            selectTool("eraser");
-            break;
-
-        case "t":
-            selectTool("text");
-            break;
-
-        case "l":
-            selectTool("line");
-            break;
-
-        case "r":
-            selectTool("rectangle");
-            break;
-
-        case "c":
-            selectTool("circle");
-            break;
-
-        case "g":
-            selectTool("triangle");
-            break;
+        selectTool(shortcuts[key]);
 
     }
 
@@ -1058,28 +1191,34 @@ document.addEventListener("keydown", (event) => {
 
 
 // ==========================================
-// WINDOW RESIZE
+// 27. RESPONSIVE RESIZING
 // ==========================================
-
-let resizeTimeout;
 
 window.addEventListener("resize", () => {
 
-    clearTimeout(resizeTimeout);
+    if (resizeFrame) {
+        cancelAnimationFrame(resizeFrame);
+    }
 
-    resizeTimeout = setTimeout(() => {
+    resizeFrame = requestAnimationFrame(() => {
+
+        resizeFrame = 0;
 
         resizeCanvas();
 
-    }, 150);
+    });
 
 });
 
 
 // ==========================================
-// INITIAL BUTTON STATE
+// 28. INITIALIZATION
 // ==========================================
+
+resizeCanvas();
 
 selectTool("pen");
 
 updateHistoryButtons();
+
+closeToolMenu();

@@ -1,7 +1,6 @@
-
 /* ==========================================
    BLUENOTE - DIGITAL ENGINEERING NOTEBOOK
-   Full Screen + Floating Tool Settings
+   RESPONSIVE + HAMBURGER TOOL MENU
 ========================================== */
 
 
@@ -10,7 +9,6 @@
 ========================================== */
 
 :root {
-
     --primary: #174EA6;
     --primary-hover: #123D83;
     --primary-light: #E8F0FE;
@@ -140,11 +138,37 @@ input:focus-visible {
 
 
 /* ==========================================
-   5. LOGO
+   5. BLUENOTE LOGO
 ========================================== */
 
 .logo {
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
     flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.logo-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+
+    color: var(--primary);
+
+    flex-shrink: 0;
+}
+
+.logo-icon svg {
+    display: block;
+
+    width: 100%;
+    height: 100%;
 }
 
 .logo h2 {
@@ -280,13 +304,73 @@ button:disabled {
 ========================================== */
 
 .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
     flex-shrink: 0;
     margin-left: auto;
 }
 
 .actions button {
-    min-height: 30px;
-    padding: 5px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 36px;
+
+    min-width: 36px;
+    min-height: 36px;
+
+    padding: 0;
+
+    background: transparent;
+
+    border: 1px solid transparent;
+    border-radius: 7px;
+
+    cursor: pointer;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+}
+
+.actions button img {
+    display: block;
+
+    width: 19px;
+    height: 19px;
+
+    object-fit: contain;
+
+    pointer-events: none;
+}
+
+.actions button:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--border);
+}
+
+.actions button:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+/* Clear button */
+
+#clear-btn:hover:not(:disabled) {
+    background: #FEECEC;
+    border-color: #FECACA;
+}
+
+/* Export button */
+
+#export-btn:hover:not(:disabled) {
+    background: var(--primary-light);
+    border-color: var(--primary);
 }
 
 
@@ -429,10 +513,6 @@ button:disabled {
         gap: 8px;
     }
 
-    .tools {
-        flex: 1 1 auto;
-    }
-
     .actions {
         gap: 3px;
     }
@@ -447,51 +527,48 @@ button:disabled {
 @media (max-width: 750px) {
 
     .toolbar {
-        flex-wrap: wrap;
-        gap: 6px;
+        flex-wrap: nowrap;
+        gap: 7px;
 
         padding: 7px;
     }
 
     .logo {
-        flex: 1 1 100%;
+        flex: 0 0 auto;
     }
 
     .logo h2 {
         font-size: var(--text-lg);
     }
 
-    .tools {
-        order: 2;
-
-        flex: 1 1 100%;
-
-        overflow-x: auto;
-        overflow-y: hidden;
-
-        flex-wrap: nowrap;
-
-        padding-bottom: 3px;
-
-        scrollbar-width: none;
-
-        -webkit-overflow-scrolling: touch;
-    }
-
-    .tools::-webkit-scrollbar {
-        display: none;
+    .logo-icon {
+        width: 26px;
+        height: 26px;
     }
 
     .actions {
-        order: 3;
+        margin-left: auto;
+        flex-shrink: 0;
+        gap: 3px;
+    }
 
-        margin-left: 0;
-        flex-wrap: wrap;
+    .actions button {
+        width: 32px;
+        height: 34px;
+
+        min-width: 32px;
+        min-height: 34px;
+
+        padding: 0;
+    }
+
+    .actions button img {
+        width: 17px;
+        height: 17px;
     }
 
     .tool-settings {
         top: 12px;
-
         max-width: calc(100% - 20px);
     }
 
@@ -513,26 +590,30 @@ button:disabled {
         gap: 5px;
     }
 
-    .tools {
-        gap: 3px;
+    .logo h2 {
+        font-size: 16px;
     }
 
-    .tools button {
-        width: 32px;
-        height: 32px;
-
-        min-width: 32px;
-        min-height: 32px;
+    .logo-icon {
+        width: 23px;
+        height: 23px;
     }
 
-    .tools button img {
-        width: 17px;
-        height: 17px;
+    .actions {
+        gap: 2px;
     }
 
     .actions button {
-        padding: 4px 6px;
-        font-size: 11px;
+        width: 29px;
+        height: 32px;
+
+        min-width: 29px;
+        min-height: 32px;
+    }
+
+    .actions button img {
+        width: 16px;
+        height: 16px;
     }
 
     .tool-settings {
@@ -557,11 +638,11 @@ button:disabled {
 @media (hover: none) and (pointer: coarse) {
 
     .tools button {
-        width: 38px;
-        height: 38px;
+        width: 44px;
+        height: 44px;
 
-        min-width: 38px;
-        min-height: 38px;
+        min-width: 44px;
+        min-height: 44px;
     }
 
     .size-control input[type="range"] {
@@ -585,21 +666,9 @@ button:disabled {
         font-size: 16px;
     }
 
-    .tools button {
-        width: 30px;
-        height: 30px;
-
-        min-width: 30px;
-        min-height: 30px;
-    }
-
-    .tools button img {
-        width: 17px;
-        height: 17px;
-    }
-
     .actions button {
-        min-height: 28px;
+        height: 30px;
+        min-height: 30px;
     }
 
 }
@@ -654,6 +723,15 @@ button:disabled {
         background: var(--primary-light);
     }
 
+    #clear-btn:hover:not(:disabled) {
+        background: #44252B;
+        border-color: #7F303B;
+    }
+
+    #export-btn:hover:not(:disabled) {
+        background: var(--primary-light);
+    }
+
 }
 
 
@@ -666,6 +744,249 @@ button:disabled {
     .toolbar {
         padding-left: max(8px, env(safe-area-inset-left));
         padding-right: max(8px, env(safe-area-inset-right));
+    }
+
+}
+
+
+/* ==========================================
+   23. HAMBURGER MENU
+========================================== */
+
+/* Hidden on desktop */
+
+.menu-toggle {
+    display: none;
+
+    width: 42px;
+    height: 42px;
+
+    min-width: 42px;
+    min-height: 42px;
+
+    padding: 0;
+
+    color: var(--primary);
+    background: var(--primary-light);
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+
+    font-size: 23px;
+    line-height: 1;
+
+    flex-shrink: 0;
+}
+
+.menu-icon {
+    pointer-events: none;
+}
+
+
+/* ==========================================
+   TABLET AND MOBILE MENU
+========================================== */
+
+@media (max-width: 1100px) {
+
+    .toolbar {
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .logo {
+        flex: 0 0 auto;
+    }
+
+    .menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .tools {
+        display: none;
+        flex: none;
+    }
+
+    .tools.menu-open {
+        display: flex;
+
+        position: absolute;
+
+        top: calc(100% + 8px);
+        left: 12px;
+
+        width: min(290px, calc(100vw - 24px));
+
+        max-height: 70vh;
+        overflow-y: auto;
+
+        padding: 12px;
+
+        flex-wrap: wrap;
+        gap: 8px;
+
+        background: var(--surface);
+
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+
+        box-shadow: var(--shadow-panel);
+
+        z-index: 100;
+    }
+
+    .tools.menu-open button {
+        width: 44px;
+        height: 44px;
+
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .tools.menu-open button img {
+        width: 21px;
+        height: 21px;
+    }
+
+    .actions {
+        margin-left: auto;
+        flex-shrink: 0;
+        min-width: 0;
+    }
+
+}
+
+
+/* ==========================================
+   24. MOBILE HAMBURGER MENU
+========================================== */
+
+@media (max-width: 750px) {
+
+    .toolbar {
+        padding: 7px;
+        gap: 7px;
+    }
+
+    .logo {
+        flex: 0 0 auto;
+    }
+
+    .logo h2 {
+        font-size: var(--text-lg);
+    }
+
+    .logo-icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .menu-toggle {
+        width: 40px;
+        height: 40px;
+
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .actions {
+        gap: 3px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .actions::-webkit-scrollbar {
+        display: none;
+    }
+
+    .actions button {
+        width: 32px;
+        height: 34px;
+
+        min-width: 32px;
+        min-height: 34px;
+
+        padding: 0;
+    }
+
+    .actions button img {
+        width: 17px;
+        height: 17px;
+    }
+
+    .tools.menu-open {
+        left: 7px;
+        width: min(290px, calc(100vw - 14px));
+    }
+
+}
+
+
+/* ==========================================
+   25. SMALL MOBILE MENU
+========================================== */
+
+@media (max-width: 420px) {
+
+    .toolbar {
+        gap: 5px;
+        padding: 6px;
+    }
+
+    .logo h2 {
+        font-size: 16px;
+    }
+
+    .logo-icon {
+        width: 23px;
+        height: 23px;
+    }
+
+    .menu-toggle {
+        width: 36px;
+        height: 36px;
+
+        min-width: 36px;
+        min-height: 36px;
+
+        font-size: 21px;
+    }
+
+    .actions {
+        gap: 2px;
+    }
+
+    .actions button {
+        width: 29px;
+        height: 32px;
+
+        min-width: 29px;
+        min-height: 32px;
+    }
+
+    .actions button img {
+        width: 16px;
+        height: 16px;
+    }
+
+}
+
+
+/* ==========================================
+   26. DESKTOP TOOL VISIBILITY
+========================================== */
+
+@media (min-width: 1101px) {
+
+    .menu-toggle {
+        display: none;
+    }
+
+    .tools {
+        display: flex !important;
+        position: static;
     }
 
 }
