@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -14,62 +15,74 @@
 
     <main class="app">
 
-        <!-- Top Toolbar -->
+        <!-- ================= TOOLBAR ================= -->
+
         <header class="toolbar">
 
-            <!-- App Name -->
+            <!-- Logo -->
+
             <div class="logo">
                 <h2>BlueNote</h2>
             </div>
 
             <!-- Drawing Tools -->
+
             <nav class="tools">
 
-                <button id="pen-tool"
-                    class="active"
-                    title="Pen"
-                    type="button">
-                    Pen
+                <button id="pen-tool" class="active"
+                    type="button" title="Pen">
+                    <img src="./images/pen.png" alt="Pen">
                 </button>
 
                 <button id="eraser-tool"
-                    title="Eraser"
-                    type="button">
-                    Eraser
+                    type="button" title="Eraser">
+                    <img src="./images/eraser.png" alt="Eraser">
                 </button>
 
                 <button id="text-tool"
-                    title="Text"
-                    type="button">
-                    Text
+                    type="button" title="Text">
+                    <img src="./images/font.png" alt="Text">
+                </button>
+
+                <button id="line-tool"
+                    type="button" title="Line">
+                    <img src="./images/remove.png" alt="Line">
+                </button>
+
+                <button id="rect-tool"
+                    type="button" title="Rectangle">
+                    <img src="./images/rounded-rectangle.png" alt="Rectangle">
+                </button>
+
+                <button id="circle-tool"
+                    type="button" title="Circle">
+                    <img src="./images/dry-clean.png" alt="Circle">
+                </button>
+
+                <button id="triangle-tool"
+                    type="button" title="Triangle">
+                    <img src="./images/bleach.png" alt="Triangle">
                 </button>
 
             </nav>
 
             <!-- Editing Actions -->
+
             <nav class="actions">
 
-                <button id="undo-btn"
-                    title="Undo (Ctrl + Z)"
-                    type="button">
+                <button id="undo-btn" type="button">
                     Undo
                 </button>
 
-                <button id="redo-btn"
-                    title="Redo (Ctrl + Y)"
-                    type="button">
+                <button id="redo-btn" type="button">
                     Redo
                 </button>
 
-                <button id="clear-btn"
-                    title="Clear All"
-                    type="button">
+                <button id="clear-btn" type="button">
                     Clear All
                 </button>
 
-                <button id="export-btn"
-                    title="Export as PNG"
-                    type="button">
+                <button id="export-btn" type="button">
                     Export PNG
                 </button>
 
@@ -77,8 +90,66 @@
 
         </header>
 
-        <!-- Main Drawing Workspace -->
+
+        <!-- ================= WORKSPACE ================= -->
+
         <section class="workspace">
+
+            <!-- Floating Tool Settings -->
+
+            <div class="tool-settings" id="tool-settings">
+
+                <!-- Pen Settings -->
+
+                <div class="size-control visible"
+                    id="pen-size-control">
+
+                    <label for="pen-size">
+                        Pen Size
+                    </label>
+
+                    <input
+                        type="range"
+                        id="pen-size"
+                        min="1"
+                        max="30"
+                        value="2"
+                    >
+
+                    <span id="pen-size-value">
+                        2px
+                    </span>
+
+                </div>
+
+
+                <!-- Eraser Settings -->
+
+                <div class="size-control"
+                    id="eraser-size-control">
+
+                    <label for="eraser-size">
+                        Eraser Size
+                    </label>
+
+                    <input
+                        type="range"
+                        id="eraser-size"
+                        min="5"
+                        max="80"
+                        value="20"
+                    >
+
+                    <span id="eraser-size-value">
+                        20px
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- Drawing Canvas -->
 
             <canvas id="drawing-canvas">
                 Your browser does not support HTML Canvas.
@@ -88,7 +159,6 @@
 
     </main>
 
-    <!-- JavaScript -->
     <script src="./script.js"></script>
 
 </body>
