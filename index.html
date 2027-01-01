@@ -1,154 +1,57 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#FFFFFF">
-
-    <title>BlueNote - Digital Engineering Notebook</title>
-
-    <link rel="stylesheet" href="./style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>BlueNote - Digital Engineering Notebook</title>
+  <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
-
-    <main class="app">
-
-        <!-- TOOLBAR -->
-        <header class="toolbar">
-
-            <!-- Logo -->
-            <div class="logo">
-                <h2>BlueNote</h2>
-            </div>
-
-            <!-- Hamburger Menu -->
-            <button
-                id="menu-toggle"
-                class="menu-toggle"
-                type="button"
-                aria-label="Open drawing tools"
-                aria-expanded="false"
-                aria-controls="drawing-tools">
-
-                <span class="menu-icon">☰</span>
-
-            </button>
-
-            <!-- Drawing Tools -->
-            <nav class="tools" id="drawing-tools" aria-label="Drawing tools">
-
-                <button id="pen-tool" class="active"
-                    type="button" title="Pen" aria-label="Pen">
-                    <img src="./images/pen.png" alt="" loading="lazy">
-                </button>
-
-                <button id="eraser-tool"
-                    type="button" title="Eraser" aria-label="Eraser">
-                    <img src="./images/eraser.png" alt="" loading="lazy">
-                </button>
-
-                <button id="text-tool"
-                    type="button" title="Text" aria-label="Text">
-                    <img src="./images/font.png" alt="" loading="lazy">
-                </button>
-
-                <button id="line-tool"
-                    type="button" title="Line" aria-label="Line">
-                    <img src="./images/remove.png" alt="" loading="lazy">
-                </button>
-
-                <button id="rect-tool"
-                    type="button" title="Rectangle" aria-label="Rectangle">
-                    <img src="./images/rounded-rectangle.png" alt="" loading="lazy">
-                </button>
-
-                <button id="circle-tool"
-                    type="button" title="Circle" aria-label="Circle">
-                    <img src="./images/dry-clean.png" alt="" loading="lazy">
-                </button>
-
-                <button id="triangle-tool"
-                    type="button" title="Triangle" aria-label="Triangle">
-                    <img src="./images/bleach.png" alt="" loading="lazy">
-                </button>
-
-            </nav>
-            <!-- Editing Actions -->
-            <nav class="actions" aria-label="Editing actions">
-
-                <button id="undo-btn" type="button">
-                    <img src="./images/undo.png" alt="Undo Tool" loading="lazy">
-                </button>
-
-                <button id="redo-btn" type="button">
-                    <img src="./images/redo-arrow.png" alt="Redo Tool" loading="lazy">
-                </button>
-
-                <button id="clear-btn" type="button">
-                    <img src="./images/close.png" alt="Clear tool" loading="lazy">
-                </button>
-
-                <button id="export-btn" type="button">
-                    <img src="./images/download.png" alt="Export Image" loading="lazy">
-                </button>
-
-            </nav>
-
-        </header>
-
-        <!-- WORKSPACE -->
-        <section class="workspace">
-
-            <!-- Floating Tool Settings -->
-            <div class="tool-settings" id="tool-settings">
-
-                <!-- Pen Settings -->
-                <div class="size-control visible" id="pen-size-control">
-
-                    <label for="pen-size">Pen Size</label>
-
-                    <input
-                        type="range"
-                        id="pen-size"
-                        min="1"
-                        max="30"
-                        value="2">
-
-                    <span id="pen-size-value">2px</span>
-
-                </div>
-
-                <!-- Eraser Settings -->
-                <div class="size-control" id="eraser-size-control">
-
-                    <label for="eraser-size">Eraser Size</label>
-
-                    <input
-                        type="range"
-                        id="eraser-size"
-                        min="5"
-                        max="80"
-                        value="20">
-
-                    <span id="eraser-size-value">20px</span>
-
-                </div>
-
-            </div>
-
-            <!-- Drawing Canvas -->
-            <canvas id="drawing-canvas">
-                Your browser does not support HTML Canvas.
-            </canvas>
-
-        </section>
-
-    </main>
-
-    <script src="./script.js"></script>
-
+  <main class="app">
+    <header class="toolbar">
+      <div class="logo"><h2>BlueNote</h2></div>
+      <button id="menu-toggle" class="menu-toggle" type="button"
+        aria-label="Open drawing tools" aria-expanded="false" aria-controls="drawing-tools">
+        <span class="menu-icon">☰</span>
+      </button>
+      <nav class="tools" id="drawing-tools" aria-label="Drawing tools">
+        <button id="pen-tool" class="active" type="button" title="Pen (P)" aria-label="Pen"><img src="./images/pen.png" alt=""></button>
+        <button id="eraser-tool" type="button" title="Eraser (E)" aria-label="Eraser"><img src="./images/eraser.png" alt=""></button>
+        <button id="text-tool" type="button" title="Text (T)" aria-label="Text"><img src="./images/font.png" alt=""></button>
+        <button id="line-tool" type="button" title="Line (L)" aria-label="Line"><img src="./images/remove.png" alt=""></button>
+        <button id="rect-tool" type="button" title="Rectangle (R)" aria-label="Rectangle"><img src="./images/rounded-rectangle.png" alt=""></button>
+        <button id="circle-tool" type="button" title="Circle (C)" aria-label="Circle"><img src="./images/dry-clean.png" alt=""></button>
+        <button id="triangle-tool" type="button" title="Triangle (G)" aria-label="Triangle"><img src="./images/bleach.png" alt=""></button>
+        <button id="diamond-tool" type="button" title="Diamond (D)" aria-label="Diamond"><span class="tool-glyph">◇</span></button>
+        <button id="arrow-tool" type="button" title="Arrow (A)" aria-label="Arrow"><span class="tool-glyph">↗</span></button>
+        <button id="sticky-tool" type="button" title="Sticky note (N)" aria-label="Sticky note"><span class="tool-glyph">▤</span></button>
+        <button id="pan-tool" type="button" title="Pan canvas (H)" aria-label="Pan canvas"><span class="tool-glyph">✥</span></button>
+      </nav>
+      <nav class="actions" aria-label="Editing actions">
+        <button id="undo-btn" type="button" title="Undo"><img src="./images/undo.png" alt="Undo"></button>
+        <button id="redo-btn" type="button" title="Redo"><img src="./images/redo-arrow.png" alt="Redo"></button>
+        <button id="clear-btn" type="button" title="Clear canvas"><img src="./images/close.png" alt="Clear"></button>
+        <button id="export-btn" type="button" title="Export visible canvas"><img src="./images/download.png" alt="Export"></button>
+      </nav>
+    </header>
+    <section class="workspace" id="workspace">
+      <div class="tool-settings" id="tool-settings">
+        <div class="size-control visible" id="pen-size-control">
+          <label for="pen-size">Pen Size</label>
+          <input type="range" id="pen-size" min="1" max="30" value="2">
+          <span id="pen-size-value">2px</span>
+        </div>
+        <div class="size-control" id="eraser-size-control">
+          <label for="eraser-size">Eraser Size</label>
+          <input type="range" id="eraser-size" min="5" max="80" value="20">
+          <span id="eraser-size-value">20px</span>
+        </div>
+        <div class="zoom-readout" id="zoom-readout" aria-live="polite">100%</div>
+      </div>
+      <canvas id="drawing-canvas">Your browser does not support HTML Canvas.</canvas>
+    </section>
+  </main>
+  <script src="./script.js"></script>
 </body>
 </html>

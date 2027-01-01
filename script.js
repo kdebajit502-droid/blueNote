@@ -1,1224 +1,500 @@
-
 // ==========================================
-// BLUENOTE - DIGITAL ENGINEERING NOTEBOOK
-// RESPONSIVE HAMBURGER + DRAWING ENGINE
-// BLUE BACKGROUND + WHITE DRAWINGS
+// BLUENOTE — INFINITE ENGINEERING CANVAS
+// World-coordinate drawing, zoom, pan and notes
 // ==========================================
 
-
-// ==========================================
-// 1. DOM ELEMENTS
-// ==========================================
+"use strict";
 
 const $ = id => document.getElementById(id);
-
 const canvas = $("drawing-canvas");
-
-if (!canvas) {
-    throw new Error("Drawing canvas not found!");
-}
-
+const workspace = $("workspace");
 const ctx = canvas.getContext("2d");
+if (!ctx) throw new Error("Canvas context unavailable.");
 
-if (!ctx) {
-    throw new Error("Canvas context unavailable!");
-}
-
-const elements = {
-
-    pen: $("pen-tool"),
-    eraser: $("eraser-tool"),
-    text: $("text-tool"),
-
-    line: $("line-tool"),
-    rectangle: $("rect-tool"),
-    circle: $("circle-tool"),
-    triangle: $("triangle-tool"),
-
-    undo: $("undo-btn"),
-    redo: $("redo-btn"),
-    clear: $("clear-btn"),
-    export: $("export-btn"),
-
-    penSize: $("pen-size"),
-    eraserSize: $("eraser-size"),
-
-    penValue: $("pen-size-value"),
-    eraserValue: $("eraser-size-value"),
-
-    penControl: $("pen-size-control"),
-    eraserControl: $("eraser-size-control"),
-
-    menuToggle: $("menu-toggle"),
-    toolsContainer: $("drawing-tools")
+const ui = {
+  pen: $("pen-tool"), eraser: $("eraser-tool"), text: $("text-tool"),
+  line: $("line-tool"), rectangle: $("rect-tool"), circle: $("circle-tool"),
+  triangle: $("triangle-tool"), diamond: $("diamond-tool"), arrow: $("arrow-tool"),
+  sticky: $("sticky-tool"), pan: $("pan-tool"),
+  undo: $("undo-btn"), redo: $("redo-btn"), clear: $("clear-btn"), export: $("export-btn"),
+  penSize: $("pen-size"), eraserSize: $("eraser-size"),
+  penValue: $("pen-size-value"), eraserValue: $("eraser-size-value"),
+  penControl: $("pen-size-control"), eraserControl: $("eraser-size-control"),
+  menuToggle: $("menu-toggle"), tools: $("drawing-tools"), zoom: $("zoom-readout")
 };
 
-
-// ==========================================
-// 2. SETTINGS
-// ==========================================
-
-const BACKGROUND_COLOR = "#174EA6";
-const PEN_COLOR = "#FFFFFF";
-
-const MAX_HISTORY = 30;
-
-const pen = {
-    color: PEN_COLOR,
-    size: Number(elements.penSize.value) || 2
-};
-
-const eraser = {
-    size: Number(elements.eraserSize.value) || 20
-};
-
-const assist = {
-    enabled: true,
-    angleSnap: true,
-    angleStep: 45,
-    perfectShapes: true
-};
-
-const shapeTools = new Set([
-    "line",
-    "rectangle",
-    "circle",
-    "triangle"
-]);
+const BG = "#174EA6";
+const INK = "#FFFFFF";
+const NOTE_BG = "#123D83";
+const NOTE_FG = "#FFFFFF";
+const MAX_HISTORY = 80;
+const MIN_ZOOM = 0.15;
+const MAX_ZOOM = 5;
 
 const toolButtons = {
-
-    pen: elements.pen,
-    eraser: elements.eraser,
-    text: elements.text,
-
-    line: elements.line,
-    rectangle: elements.rectangle,
-    circle: elements.circle,
-    triangle: elements.triangle
-
+  pen: ui.pen, eraser: ui.eraser, text: ui.text, line: ui.line,
+  rectangle: ui.rectangle, circle: ui.circle, triangle: ui.triangle,
+  diamond: ui.diamond, arrow: ui.arrow, sticky: ui.sticky, pan: ui.pan
 };
+const shapeTools = new Set(["line", "rectangle", "circle", "triangle", "diamond", "arrow"]);
 
-
-// ==========================================
-// 3. STATE
-// ==========================================
-
-let currentTool = "pen";
-let drawingTool = null;
-
-let isDrawing = false;
-let shiftPressed = false;
-
-let startPosition = null;
-let lastPosition = null;
-
-let canvasBounds = null;
-let dpr = window.devicePixelRatio || 1;
-
-let resizeFrame = 0;
-let previewFrame = 0;
-
-let pendingPosition = null;
-let canvasInitialized = false;
-
-
-// ==========================================
-// 4. HAMBURGER MENU
-// ==========================================
-
-const menuToggle = elements.menuToggle;
-const toolsContainer = elements.toolsContainer;
-
-function openToolMenu() {
-
-    toolsContainer.classList.add("menu-open");
-
-    menuToggle.setAttribute("aria-expanded", "true");
-    menuToggle.setAttribute(
-        "aria-label",
-        "Close drawing tools"
-    );
-
-    menuToggle.querySelector(".menu-icon").textContent = "✕";
-}
-
-function closeToolMenu() {
-
-    toolsContainer.classList.remove("menu-open");
-
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute(
-        "aria-label",
-        "Open drawing tools"
-    );
-
-    menuToggle.querySelector(".menu-icon").textContent = "☰";
-}
-
-function toggleToolMenu() {
-
-    const isOpen =
-        toolsContainer.classList.contains("menu-open");
-
-    if (isOpen) {
-        closeToolMenu();
-    } else {
-        openToolMenu();
-    }
-}
-
-// Hamburger button
-menuToggle.addEventListener("click", toggleToolMenu);
-
-// Close after selecting a tool
-toolsContainer.addEventListener("click", event => {
-
-    if (event.target.closest("button")) {
-        closeToolMenu();
-    }
-
-});
-
-// Close after clicking outside
-document.addEventListener("pointerdown", event => {
-
-    const clickedMenu =
-        toolsContainer.contains(event.target);
-
-    const clickedToggle =
-        menuToggle.contains(event.target);
-
-    if (!clickedMenu && !clickedToggle) {
-        closeToolMenu();
-    }
-
-});
-
-// Close with Escape
-document.addEventListener("keydown", event => {
-
-    if (event.key === "Escape") {
-        closeToolMenu();
-    }
-
-});
-
-// Close when switching to desktop
-const menuMediaQuery = window.matchMedia("(min-width: 1101px)");
-
-menuMediaQuery.addEventListener("change", event => {
-
-    if (event.matches) {
-        closeToolMenu();
-    }
-
-});
-
-
-// ==========================================
-// 5. PREVIEW CANVAS
-// ==========================================
-
-const previewCanvas = document.createElement("canvas");
-const previewCtx = previewCanvas.getContext("2d");
-
-const canvasParent = canvas.parentElement;
-
-if (getComputedStyle(canvasParent).position === "static") {
-    canvasParent.style.position = "relative";
-}
-
-Object.assign(previewCanvas.style, {
-
-    position: "absolute",
-    pointerEvents: "none",
-    zIndex: "1",
-    display: "block"
-
-});
-
-canvasParent.appendChild(previewCanvas);
-
-
-// ==========================================
-// 6. CONTEXT CONFIGURATION
-// ==========================================
-
-function configureContext(context) {
-
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
-}
-
-configureContext(ctx);
-configureContext(previewCtx);
-
-
-// ==========================================
-// 7. HISTORY SYSTEM
-// ==========================================
-
-const history = [];
-
+let tool = "pen";
+let penSize = Number(ui.penSize.value);
+let eraserSize = Number(ui.eraserSize.value);
+let dpr = Math.max(1, window.devicePixelRatio || 1);
+let view = { x: 0, y: 0, zoom: 1 };
+let objects = [];
+let history = [];
 let historyIndex = -1;
+let pointerMode = null;
+let activePointerId = null;
+let start = null;
+let last = null;
+let currentPreview = null;
+let movedNote = null;
+let noteDragOffset = null;
+let spaceDown = false;
+let shiftDown = false;
+let resizeObserver;
 
-function updateHistoryButtons() {
-
-    elements.undo.disabled = historyIndex <= 0;
-
-    elements.redo.disabled =
-        historyIndex >= history.length - 1;
-
+// ---------- Coordinate conversion ----------
+function screenPoint(event) {
+  const r = canvas.getBoundingClientRect();
+  return { x: event.clientX - r.left, y: event.clientY - r.top };
+}
+function toWorld(p) {
+  return { x: (p.x - view.x) / view.zoom, y: (p.y - view.y) / view.zoom };
+}
+function toScreen(p) {
+  return { x: p.x * view.zoom + view.x, y: p.y * view.zoom + view.y };
 }
 
+// ---------- Canvas rendering ----------
+function setupCanvas() {
+  const r = workspace.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  dpr = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  canvas.style.width = `${r.width}px`;
+  canvas.style.height = `${r.height}px`;
+  render();
+}
+function configure(c) {
+  c.lineCap = "round";
+  c.lineJoin = "round";
+}
+configure(ctx);
+
+function wrapText(c, text, maxWidth) {
+  const lines = [];
+  for (const paragraph of String(text).split("\n")) {
+    const words = paragraph.split(/\s+/);
+    let line = "";
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && c.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else line = candidate;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawShape(c, obj) {
+  const { a, b, type } = obj;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  c.beginPath();
+  c.strokeStyle = obj.color || INK;
+  c.lineWidth = obj.width || 2;
+  if (type === "line") {
+    c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+  } else if (type === "arrow") {
+    const angle = Math.atan2(dy, dx);
+    const head = Math.max(12, (obj.width || 2) * 5);
+    c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+    c.moveTo(b.x, b.y);
+    c.lineTo(b.x - head * Math.cos(angle - Math.PI / 6), b.y - head * Math.sin(angle - Math.PI / 6));
+    c.moveTo(b.x, b.y);
+    c.lineTo(b.x - head * Math.cos(angle + Math.PI / 6), b.y - head * Math.sin(angle + Math.PI / 6));
+  } else if (type === "rectangle") {
+    c.rect(a.x, a.y, dx, dy);
+  } else if (type === "circle") {
+    c.ellipse(a.x + dx / 2, a.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, Math.PI * 2);
+  } else if (type === "triangle") {
+    c.moveTo(a.x + dx / 2, a.y); c.lineTo(a.x, b.y); c.lineTo(b.x, b.y); c.closePath();
+  } else if (type === "diamond") {
+    c.moveTo(a.x + dx / 2, a.y);
+    c.lineTo(b.x, a.y + dy / 2);
+    c.lineTo(a.x + dx / 2, b.y);
+    c.lineTo(a.x, a.y + dy / 2);
+    c.closePath();
+  }
+  c.stroke();
+}
+
+function drawObject(c, obj) {
+  if (obj.kind === "stroke") {
+    if (!obj.points.length) return;
+    c.beginPath();
+    c.strokeStyle = obj.color;
+    c.lineWidth = obj.width;
+    c.moveTo(obj.points[0].x, obj.points[0].y);
+    for (let i = 1; i < obj.points.length; i++) c.lineTo(obj.points[i].x, obj.points[i].y);
+    if (obj.points.length === 1) c.lineTo(obj.points[0].x + 0.01, obj.points[0].y + 0.01);
+    c.stroke();
+  } else if (obj.kind === "shape") {
+    drawShape(c, obj);
+  } else if (obj.kind === "text") {
+    c.fillStyle = obj.color || INK;
+    c.font = `${obj.fontSize || 24}px Arial, sans-serif`;
+    c.textBaseline = "top";
+    c.fillText(obj.text, obj.x, obj.y);
+  } else if (obj.kind === "note") {
+    c.fillStyle = NOTE_BG;
+    c.fillRect(obj.x, obj.y, obj.w, obj.h);
+    c.strokeStyle = "rgba(255,255,255,.22)";
+    c.lineWidth = 1;
+    c.strokeRect(obj.x + .5, obj.y + .5, obj.w - 1, obj.h - 1);
+    c.fillStyle = NOTE_FG;
+    c.font = "16px Arial, sans-serif";
+    c.textBaseline = "top";
+    const lines = wrapText(c, obj.text, obj.w - 28);
+    lines.forEach((line, i) => c.fillText(line, obj.x + 14, obj.y + 14 + i * 22));
+  }
+}
+
+function render(preview = null) {
+  const w = canvas.width / dpr, h = canvas.height / dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(view.zoom, view.zoom);
+  configure(ctx);
+  for (const obj of objects) drawObject(ctx, obj);
+  if (preview) drawObject(ctx, preview);
+  ctx.restore();
+  updateZoomLabel();
+}
+function updateZoomLabel() {
+  ui.zoom.textContent = `${Math.round(view.zoom * 100)}%`;
+}
+
+// ---------- History ----------
+function snapshot() {
+  return JSON.stringify(objects);
+}
 function saveHistory() {
-
-    history.splice(historyIndex + 1);
-
-    const snapshot = ctx.getImageData(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
-
-    history.push(snapshot);
-
-    if (history.length > MAX_HISTORY) {
-        history.shift();
-    }
-
-    historyIndex = history.length - 1;
-
-    updateHistoryButtons();
-
+  history = history.slice(0, historyIndex + 1);
+  history.push(snapshot());
+  if (history.length > MAX_HISTORY) history.shift();
+  historyIndex = history.length - 1;
+  updateHistoryButtons();
 }
-
 function restoreHistory() {
-
-    if (historyIndex < 0) return;
-
-    ctx.putImageData(
-        history[historyIndex],
-        0,
-        0
-    );
-
-    clearPreview();
-
-    updateHistoryButtons();
-
+  objects = JSON.parse(history[historyIndex] || "[]");
+  render();
+  updateHistoryButtons();
 }
-
+function updateHistoryButtons() {
+  ui.undo.disabled = historyIndex <= 0;
+  ui.redo.disabled = historyIndex >= history.length - 1;
+}
 function undo() {
-
-    if (historyIndex <= 0) return;
-
-    historyIndex--;
-
-    restoreHistory();
-
+  if (historyIndex > 0) { historyIndex--; restoreHistory(); }
 }
-
 function redo() {
-
-    if (historyIndex >= history.length - 1) return;
-
-    historyIndex++;
-
-    restoreHistory();
-
+  if (historyIndex < history.length - 1) { historyIndex++; restoreHistory(); }
 }
 
-
-// ==========================================
-// 8. PREVIEW CANVAS RESIZING
-// ==========================================
-
-function resizePreview(rect) {
-
-    previewCanvas.width =
-        Math.round(rect.width * dpr);
-
-    previewCanvas.height =
-        Math.round(rect.height * dpr);
-
-    previewCanvas.style.width =
-        `${rect.width}px`;
-
-    previewCanvas.style.height =
-        `${rect.height}px`;
-
-    previewCanvas.style.left =
-        `${canvas.offsetLeft}px`;
-
-    previewCanvas.style.top =
-        `${canvas.offsetTop}px`;
-
-    previewCtx.setTransform(
-        dpr,
-        0,
-        0,
-        dpr,
-        0,
-        0
-    );
-
-    configureContext(previewCtx);
-
+// ---------- Tool/menu state ----------
+function closeMenu() {
+  ui.tools.classList.remove("menu-open");
+  ui.menuToggle.setAttribute("aria-expanded", "false");
+  ui.menuToggle.setAttribute("aria-label", "Open drawing tools");
+  ui.menuToggle.querySelector(".menu-icon").textContent = "☰";
 }
-
-function clearPreview() {
-
-    previewCtx.clearRect(
-        0,
-        0,
-        previewCanvas.width / dpr,
-        previewCanvas.height / dpr
-    );
-
+function toggleMenu() {
+  const open = ui.tools.classList.toggle("menu-open");
+  ui.menuToggle.setAttribute("aria-expanded", String(open));
+  ui.menuToggle.setAttribute("aria-label", open ? "Close drawing tools" : "Open drawing tools");
+  ui.menuToggle.querySelector(".menu-icon").textContent = open ? "✕" : "☰";
 }
-
-
-// ==========================================
-// 9. CANVAS RESIZING
-// ==========================================
-
-function resizeCanvas() {
-
-    const rect = canvas.getBoundingClientRect();
-
-    if (!rect.width || !rect.height) return;
-
-    const newDpr = window.devicePixelRatio || 1;
-
-    const newWidth = Math.round(rect.width * newDpr);
-    const newHeight = Math.round(rect.height * newDpr);
-
-    // Avoid unnecessary resets
-    if (
-        canvasInitialized &&
-        canvas.width === newWidth &&
-        canvas.height === newHeight &&
-        dpr === newDpr
-    ) {
-
-        canvasBounds = rect;
-        return;
-
-    }
-
-    // Preserve previous artwork
-    let oldCanvas = null;
-
-    if (canvasInitialized && canvas.width && canvas.height) {
-
-        oldCanvas = document.createElement("canvas");
-
-        oldCanvas.width = canvas.width;
-        oldCanvas.height = canvas.height;
-
-        oldCanvas.getContext("2d").drawImage(
-            canvas,
-            0,
-            0
-        );
-
-    }
-
-    dpr = newDpr;
-
-    canvas.width = newWidth;
-    canvas.height = newHeight;
-
-    ctx.setTransform(
-        dpr,
-        0,
-        0,
-        dpr,
-        0,
-        0
-    );
-
-    configureContext(ctx);
-
-    // Paint blue background
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-
-    ctx.fillStyle = BACKGROUND_COLOR;
-
-    ctx.fillRect(
-        0,
-        0,
-        rect.width,
-        rect.height
-    );
-
-    // Restore previous artwork
-    if (oldCanvas) {
-
-        ctx.drawImage(
-            oldCanvas,
-            0,
-            0,
-            oldCanvas.width,
-            oldCanvas.height,
-            0,
-            0,
-            rect.width,
-            rect.height
-        );
-
-    }
-
-    canvasInitialized = true;
-
-    canvasBounds = rect;
-
-    resizePreview(rect);
-
-    clearPreview();
-
-    // Previous history snapshots have old dimensions
-    history.length = 0;
-    historyIndex = -1;
-
-    saveHistory();
-
+ui.menuToggle.addEventListener("click", toggleMenu);
+ui.tools.addEventListener("click", e => { if (e.target.closest("button")) closeMenu(); });
+document.addEventListener("pointerdown", e => {
+  if (!ui.tools.contains(e.target) && !ui.menuToggle.contains(e.target)) closeMenu();
+});
+function selectTool(name) {
+  if (!toolButtons[name]) return;
+  tool = name;
+  for (const [key, button] of Object.entries(toolButtons)) button.classList.toggle("active", key === name);
+  ui.penControl.classList.toggle("visible", name === "pen");
+  ui.eraserControl.classList.toggle("visible", name === "eraser");
+  canvas.style.cursor = name === "pan" ? "grab" : name === "text" || name === "sticky" ? "text" : name === "eraser" ? "cell" : "crosshair";
+  closeMenu();
 }
+for (const [name, button] of Object.entries(toolButtons)) button.addEventListener("click", () => selectTool(name));
 
-
-// ==========================================
-// 10. POSITION
-// ==========================================
-
-function getPosition(event) {
-
-    if (!canvasBounds) {
-        canvasBounds = canvas.getBoundingClientRect();
-    }
-
-    return {
-
-        x: event.clientX - canvasBounds.left,
-        y: event.clientY - canvasBounds.top
-
-    };
-
-}
-
-
-// ==========================================
-// 11. TOOL SELECTION
-// ==========================================
-
-function selectTool(tool) {
-
-    if (!toolButtons[tool]) return;
-
-    currentTool = tool;
-
-    for (const [name, button] of Object.entries(toolButtons)) {
-
-        button.classList.toggle(
-            "active",
-            name === tool
-        );
-
-    }
-
-    elements.penControl.classList.toggle(
-        "visible",
-        tool === "pen"
-    );
-
-    elements.eraserControl.classList.toggle(
-        "visible",
-        tool === "eraser"
-    );
-
-    canvas.classList.toggle(
-        "text-mode",
-        tool === "text"
-    );
-
-    canvas.style.cursor =
-        tool === "eraser" ? "cell" :
-        tool === "text" ? "text" :
-        "crosshair";
-
-    closeToolMenu();
-
-}
-
-
-// ==========================================
-// 12. TOOL BUTTON EVENTS
-// ==========================================
-
-for (const [tool, button] of Object.entries(toolButtons)) {
-
-    button.addEventListener("click", () => {
-
-        selectTool(tool);
-
-    });
-
-}
-
-
-// ==========================================
-// 13. SIZE CONTROLS
-// ==========================================
-
-elements.penSize.addEventListener("input", () => {
-
-    pen.size = Number(elements.penSize.value);
-
-    elements.penValue.textContent =
-        `${pen.size}px`;
-
+ui.penSize.addEventListener("input", () => {
+  penSize = Number(ui.penSize.value); ui.penValue.textContent = `${penSize}px`;
+});
+ui.eraserSize.addEventListener("input", () => {
+  eraserSize = Number(ui.eraserSize.value); ui.eraserValue.textContent = `${eraserSize}px`;
 });
 
-elements.eraserSize.addEventListener("input", () => {
-
-    eraser.size = Number(elements.eraserSize.value);
-
-    elements.eraserValue.textContent =
-        `${eraser.size}px`;
-
-});
-
-
-// ==========================================
-// 14. STROKE STYLE
-// ==========================================
-
-function applyStrokeStyle(context, tool) {
-
-    context.globalAlpha = 1;
-
-    context.globalCompositeOperation = "source-over";
-
-    context.strokeStyle =
-        tool === "eraser"
-            ? BACKGROUND_COLOR
-            : pen.color;
-
-    context.lineWidth =
-        tool === "eraser"
-            ? eraser.size
-            : pen.size;
-
+// ---------- Shape assistance ----------
+function assistedEnd(a, b, type) {
+  if (!shiftDown) return b;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (type === "line" || type === "arrow") {
+    const angle = Math.atan2(dy, dx);
+    const snap = Math.PI / 4;
+    const length = Math.hypot(dx, dy);
+    const fixed = Math.round(angle / snap) * snap;
+    return { x: a.x + Math.cos(fixed) * length, y: a.y + Math.sin(fixed) * length };
+  }
+  const size = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: a.x + Math.sign(dx || 1) * size, y: a.y + Math.sign(dy || 1) * size };
 }
 
+// ---------- Sticky-note hit testing ----------
+function noteAt(p) {
+  for (let i = objects.length - 1; i >= 0; i--) {
+    const o = objects[i];
+    if (o.kind === "note" && p.x >= o.x && p.x <= o.x + o.w && p.y >= o.y && p.y <= o.y + o.h) return i;
+  }
+  return -1;
+}
+function openInlineEditor(world, kind) {
+  const isNote = kind === "note";
+  const screen = toScreen(world);
+  const editor = document.createElement("textarea");
+  editor.className = isNote ? "canvas-inline-editor note-editor" : "canvas-inline-editor text-editor";
+  editor.placeholder = isNote ? "Write your note…" : "Type something…";
+  editor.setAttribute("aria-label", isNote ? "Sticky note text" : "Canvas text");
+  editor.spellcheck = true;
+  editor.style.left = `${screen.x}px`;
+  editor.style.top = `${screen.y}px`;
+  editor.style.width = `${(isNote ? 220 : 240) * view.zoom}px`;
+  editor.style.minHeight = `${(isNote ? 150 : 42) * view.zoom}px`;
+  editor.style.fontSize = `${(isNote ? 16 : 24) * view.zoom}px`;
+  workspace.appendChild(editor);
 
-// ==========================================
-// 15. SHAPE ASSIST
-// ==========================================
-
-function getAssistedEnd(start, end, tool) {
-
-    if (!assist.enabled && !shiftPressed) {
-        return end;
+  let finished = false;
+  const finish = (save) => {
+    if (finished) return;
+    finished = true;
+    const value = editor.value.trim();
+    editor.remove();
+    if (save && value) {
+      if (isNote) {
+        objects.push({ kind: "note", x: world.x, y: world.y, w: 220, h: 150, text: value });
+      } else {
+        objects.push({ kind: "text", x: world.x, y: world.y, text: value, color: INK, fontSize: 24 });
+      }
+      saveHistory();
     }
-
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-
-    const absX = Math.abs(dx);
-    const absY = Math.abs(dy);
-
-    // Line angle snapping
-    if (
-        tool === "line" &&
-        (assist.angleSnap || shiftPressed)
-    ) {
-
-        const angle = Math.atan2(dy, dx);
-
-        const step =
-            assist.angleStep * Math.PI / 180;
-
-        const snapped =
-            Math.round(angle / step) * step;
-
-        const distance = Math.hypot(dx, dy);
-
-        return {
-
-            x: start.x + Math.cos(snapped) * distance,
-            y: start.y + Math.sin(snapped) * distance
-
-        };
-
+    render();
+  };
+  editor.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); finish(false); }
+    else if (event.key === "Enter" && !event.shiftKey && !isNote) {
+      event.preventDefault(); finish(true);
     }
-
-    const perfect =
-        (tool === "rectangle" && shiftPressed) ||
-        (tool === "circle" && assist.perfectShapes) ||
-        (tool === "triangle" && shiftPressed);
-
-    if (perfect) {
-
-        const size = Math.max(absX, absY);
-
-        return {
-
-            x: start.x + Math.sign(dx || 1) * size,
-            y: start.y + Math.sign(dy || 1) * size
-
-        };
-
+    else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault(); finish(true);
     }
-
-    return end;
-
+  });
+  editor.addEventListener("blur", () => finish(true));
+  editor.addEventListener("input", () => {
+    editor.style.height = "auto";
+    editor.style.height = `${Math.max(isNote ? 150 * view.zoom : 42 * view.zoom, editor.scrollHeight)}px`;
+  });
+  editor.focus();
 }
 
-
-// ==========================================
-// 16. SHAPE DRAWING
-// ==========================================
-
-function drawShape(context, start, rawEnd, tool) {
-
-    const end = getAssistedEnd(
-        start,
-        rawEnd,
-        tool
-    );
-
-    const width = end.x - start.x;
-    const height = end.y - start.y;
-
-    context.beginPath();
-
-    applyStrokeStyle(context, tool);
-
-    switch (tool) {
-
-        case "line":
-
-            context.moveTo(start.x, start.y);
-            context.lineTo(end.x, end.y);
-
-            break;
-
-        case "rectangle":
-
-            context.rect(
-                start.x,
-                start.y,
-                width,
-                height
-            );
-
-            break;
-
-        case "circle":
-
-            context.ellipse(
-                start.x + width / 2,
-                start.y + height / 2,
-                Math.abs(width / 2),
-                Math.abs(height / 2),
-                0,
-                0,
-                Math.PI * 2
-            );
-
-            break;
-
-        case "triangle":
-
-            context.moveTo(
-                start.x + width / 2,
-                start.y
-            );
-
-            context.lineTo(
-                start.x,
-                end.y
-            );
-
-            context.lineTo(
-                end.x,
-                end.y
-            );
-
-            context.closePath();
-
-            break;
-
-    }
-
-    context.stroke();
-
-    context.globalAlpha = 1;
-    context.globalCompositeOperation = "source-over";
-
-}
-
-
-// ==========================================
-// 17. PREVIEW SCHEDULING
-// ==========================================
-
-function schedulePreview(position) {
-
-    pendingPosition = position;
-
-    if (previewFrame) return;
-
-    previewFrame = requestAnimationFrame(() => {
-
-        previewFrame = 0;
-
-        clearPreview();
-
-        if (isDrawing && pendingPosition) {
-
-            drawShape(
-                previewCtx,
-                startPosition,
-                pendingPosition,
-                drawingTool
-            );
-
-        }
-
-    });
-
-}
-
-
-// ==========================================
-// 18. START DRAWING
-// ==========================================
-
+// ---------- Pointer interaction ----------
 canvas.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+  event.preventDefault();
+  const screen = screenPoint(event);
+  const world = toWorld(screen);
+  activePointerId = event.pointerId;
+  canvas.setPointerCapture(event.pointerId);
 
-    if (currentTool === "text") return;
+  const wantsPan = tool === "pan" || spaceDown || (event.pointerType === "mouse" && event.button === 1);
+  if (wantsPan) {
+    pointerMode = "pan";
+    start = screen;
+    canvas.style.cursor = "grabbing";
+    return;
+  }
 
-    if (
-        event.button !== 0 &&
-        event.pointerType === "mouse"
-    ) {
-        return;
+  if (tool === "text") {
+    pointerMode = null;
+    activePointerId = null;
+    openInlineEditor(world, "text");
+    return;
+  }
+  if (tool === "sticky") {
+    const hit = noteAt(world);
+    if (hit >= 0) {
+      pointerMode = "move-note";
+      movedNote = objects[hit];
+      noteDragOffset = { x: world.x - movedNote.x, y: world.y - movedNote.y };
+    } else {
+      pointerMode = null;
+      activePointerId = null;
+      openInlineEditor(world, "note");
     }
-
-    event.preventDefault();
-
-    isDrawing = true;
-
-    drawingTool = currentTool;
-
-    canvas.setPointerCapture(event.pointerId);
-
-    const position = getPosition(event);
-
-    startPosition = position;
-    lastPosition = position;
-
-    if (shapeTools.has(drawingTool)) {
-
-        pendingPosition = position;
-
-        clearPreview();
-
-        return;
-
-    }
-
-    ctx.beginPath();
-
-    ctx.moveTo(
-        position.x,
-        position.y
-    );
-
-    applyStrokeStyle(ctx, drawingTool);
-
-    ctx.lineTo(
-        position.x + 0.01,
-        position.y + 0.01
-    );
-
-    ctx.stroke();
-
+    return;
+  }
+  if (tool === "eraser") {
+    pointerMode = "draw";
+    objects.push({ kind: "stroke", points: [world], color: BG, width: eraserSize });
+    render();
+    return;
+  }
+  if (tool === "pen") {
+    pointerMode = "draw";
+    objects.push({ kind: "stroke", points: [world], color: INK, width: penSize });
+    render();
+    return;
+  }
+  if (shapeTools.has(tool)) {
+    pointerMode = "shape";
+    start = world;
+    currentPreview = { kind: "shape", type: tool, a: world, b: world, color: INK, width: penSize };
+    render(currentPreview);
+  }
 });
-
-
-// ==========================================
-// 19. CONTINUE DRAWING
-// ==========================================
 
 canvas.addEventListener("pointermove", event => {
-
-    if (!isDrawing) return;
-
-    event.preventDefault();
-
-    const events =
-        event.getCoalescedEvents?.() || [event];
-
-    for (const pointerEvent of events) {
-
-        const position = getPosition(pointerEvent);
-
-        if (shapeTools.has(drawingTool)) {
-
-            schedulePreview(position);
-
-            continue;
-
-        }
-
-        ctx.beginPath();
-
-        ctx.moveTo(
-            lastPosition.x,
-            lastPosition.y
-        );
-
-        ctx.lineTo(
-            position.x,
-            position.y
-        );
-
-        applyStrokeStyle(ctx, drawingTool);
-
-        ctx.stroke();
-
-        lastPosition = position;
-
+  if (activePointerId !== null && event.pointerId !== activePointerId) return;
+  const screen = screenPoint(event);
+  const world = toWorld(screen);
+  if (pointerMode === "pan") {
+    view.x += screen.x - start.x;
+    view.y += screen.y - start.y;
+    start = screen;
+    render();
+  } else if (pointerMode === "draw") {
+    const stroke = objects[objects.length - 1];
+    if (stroke?.kind === "stroke") {
+      stroke.points.push(world);
+      render();
     }
-
+  } else if (pointerMode === "shape" && currentPreview) {
+    currentPreview.b = assistedEnd(start, world, currentPreview.type);
+    render(currentPreview);
+  } else if (pointerMode === "move-note" && movedNote) {
+    movedNote.x = world.x - noteDragOffset.x;
+    movedNote.y = world.y - noteDragOffset.y;
+    render();
+  }
 });
 
-
-// ==========================================
-// 20. STOP DRAWING
-// ==========================================
-
-function stopDrawing(event, commit = true) {
-
-    if (!isDrawing) return;
-
-    const completedTool = drawingTool;
-
-    const position = event
-        ? getPosition(event)
-        : (pendingPosition || lastPosition);
-
-    if (previewFrame) {
-
-        cancelAnimationFrame(previewFrame);
-
-        previewFrame = 0;
-
-    }
-
-    // Commit final shape
-    if (
-        commit &&
-        shapeTools.has(completedTool) &&
-        position
-    ) {
-
-        drawShape(
-            ctx,
-            startPosition,
-            position,
-            completedTool
-        );
-
-    }
-
-    isDrawing = false;
-
-    clearPreview();
-
-    ctx.globalAlpha = 1;
-
-    ctx.globalCompositeOperation = "source-over";
-
-    startPosition = null;
-    lastPosition = null;
-    pendingPosition = null;
-    drawingTool = null;
-
-    if (commit) {
-        saveHistory();
-    }
-
+function finishPointer(event, commit = true) {
+  if (activePointerId === null) return;
+  if (pointerMode === "shape" && currentPreview && commit) {
+    const p = event ? toWorld(screenPoint(event)) : currentPreview.b;
+    currentPreview.b = assistedEnd(start, p, currentPreview.type);
+    objects.push(currentPreview);
+    saveHistory();
+  } else if (pointerMode === "draw" && commit) {
+    saveHistory();
+  } else if (pointerMode === "move-note" && commit) {
+    saveHistory();
+  }
+  pointerMode = null;
+  currentPreview = null;
+  movedNote = null;
+  noteDragOffset = null;
+  activePointerId = null;
+  canvas.style.cursor = tool === "pan" ? "grab" : tool === "text" || tool === "sticky" ? "text" : tool === "eraser" ? "cell" : "crosshair";
+  render();
 }
-
-canvas.addEventListener("pointerup", event => {
-
-    stopDrawing(event, true);
-
-});
-
-canvas.addEventListener("pointercancel", () => {
-
-    stopDrawing(null, false);
-
-});
-
+canvas.addEventListener("pointerup", e => finishPointer(e, true));
+canvas.addEventListener("pointercancel", () => finishPointer(null, false));
 canvas.addEventListener("lostpointercapture", () => {
-
-    stopDrawing(null, false);
-
+  if (activePointerId !== null) finishPointer(null, false);
 });
 
+// ---------- Zoom: wheel zooms around the pointer ----------
+canvas.addEventListener("wheel", event => {
+  event.preventDefault();
+  const p = screenPoint(event);
+  const before = toWorld(p);
+  const factor = Math.exp(-event.deltaY * 0.0015);
+  view.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * factor));
+  view.x = p.x - before.x * view.zoom;
+  view.y = p.y - before.y * view.zoom;
+  render();
+}, { passive: false });
 
-// ==========================================
-// 21. SHIFT SUPPORT
-// ==========================================
+// ---------- Keyboard ----------
+document.addEventListener("keydown", event => {
+  if (event.target.matches("input, textarea, select") || event.target.isContentEditable) return;
+  if (event.key === "Shift") shiftDown = true;
+  if (event.code === "Space") { spaceDown = true; if (!pointerMode) canvas.style.cursor = "grab"; event.preventDefault(); }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+    event.preventDefault(); event.shiftKey ? redo() : undo(); return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const keys = { p: "pen", e: "eraser", t: "text", l: "line", r: "rectangle", c: "circle", g: "triangle", d: "diamond", a: "arrow", n: "sticky", h: "pan" };
+  const next = keys[event.key.toLowerCase()];
+  if (next) selectTool(next);
+});
+document.addEventListener("keyup", event => {
+  if (event.key === "Shift") shiftDown = false;
+  if (event.code === "Space") {
+    spaceDown = false;
+    canvas.style.cursor = tool === "pan" ? "grab" : tool === "eraser" ? "cell" : tool === "text" || tool === "sticky" ? "text" : "crosshair";
+  }
+});
+window.addEventListener("blur", () => { shiftDown = false; spaceDown = false; });
 
-function handleShiftChange(pressed) {
+// ---------- Editing actions ----------
+ui.undo.addEventListener("click", undo);
+ui.redo.addEventListener("click", redo);
+ui.clear.addEventListener("click", () => {
+  if (!objects.length || !confirm("Clear all drawings and sticky notes?")) return;
+  objects = []; saveHistory(); render();
+});
+ui.export.addEventListener("click", () => {
+  const out = document.createElement("canvas");
+  out.width = canvas.width; out.height = canvas.height;
+  const c = out.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = BG; c.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+  c.save(); c.translate(view.x, view.y); c.scale(view.zoom, view.zoom);
+  configure(c); objects.forEach(o => drawObject(c, o)); c.restore();
+  out.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.download = "BlueNote.png"; link.href = url; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, "image/png");
+});
 
-    shiftPressed = pressed;
-
-    if (
-        isDrawing &&
-        shapeTools.has(drawingTool) &&
-        pendingPosition
-    ) {
-
-        schedulePreview(pendingPosition);
-
-    }
-
+// ---------- Resize ----------
+if ("ResizeObserver" in window) {
+  resizeObserver = new ResizeObserver(() => setupCanvas());
+  resizeObserver.observe(workspace);
+} else {
+  window.addEventListener("resize", setupCanvas);
 }
 
-document.addEventListener("keydown", event => {
-
-    if (event.key === "Shift") {
-        handleShiftChange(true);
-    }
-
-});
-
-document.addEventListener("keyup", event => {
-
-    if (event.key === "Shift") {
-        handleShiftChange(false);
-    }
-
-});
-
-window.addEventListener("blur", () => {
-
-    handleShiftChange(false);
-
-});
-
-
-// ==========================================
-// 22. TEXT TOOL
-// ==========================================
-
-canvas.addEventListener("click", event => {
-
-    if (currentTool !== "text") return;
-
-    const value = prompt("Enter your text:");
-
-    if (!value?.trim()) return;
-
-    const position = getPosition(event);
-
-    ctx.globalAlpha = 1;
-
-    ctx.globalCompositeOperation = "source-over";
-
-    ctx.fillStyle = pen.color;
-
-    ctx.font = "24px Arial";
-
-    ctx.textBaseline = "top";
-
-    ctx.fillText(
-        value,
-        position.x,
-        position.y
-    );
-
-    saveHistory();
-
-});
-
-
-// ==========================================
-// 23. UNDO / REDO
-// ==========================================
-
-elements.undo.addEventListener("click", undo);
-
-elements.redo.addEventListener("click", redo);
-
-
-// ==========================================
-// 24. CLEAR CANVAS
-// ==========================================
-
-elements.clear.addEventListener("click", () => {
-
-    if (
-        !confirm(
-            "Are you sure you want to clear the entire canvas?"
-        )
-    ) {
-        return;
-    }
-
-    ctx.globalAlpha = 1;
-
-    ctx.globalCompositeOperation = "source-over";
-
-    ctx.fillStyle = BACKGROUND_COLOR;
-
-    ctx.fillRect(
-        0,
-        0,
-        canvas.width / dpr,
-        canvas.height / dpr
-    );
-
-    clearPreview();
-
-    saveHistory();
-
-});
-
-
-// ==========================================
-// 25. EXPORT PNG
-// ==========================================
-
-elements.export.addEventListener("click", () => {
-
-    canvas.toBlob(blob => {
-
-        if (!blob) return;
-
-        const url = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-
-        link.download = "BlueNote.png";
-
-        link.href = url;
-
-        link.click();
-
-        setTimeout(() => {
-
-            URL.revokeObjectURL(url);
-
-        }, 1000);
-
-    }, "image/png");
-
-});
-
-
-// ==========================================
-// 26. KEYBOARD SHORTCUTS
-// ==========================================
-
-const shortcuts = {
-
-    p: "pen",
-    e: "eraser",
-    t: "text",
-    l: "line",
-    r: "rectangle",
-    c: "circle",
-    g: "triangle"
-
-};
-
-document.addEventListener("keydown", event => {
-
-    if (
-        event.target.matches("input, textarea, select") ||
-        event.target.isContentEditable
-    ) {
-        return;
-    }
-
-    const key = event.key.toLowerCase();
-
-    if (event.ctrlKey || event.metaKey) {
-
-        if (key === "z" && !event.shiftKey) {
-
-            event.preventDefault();
-
-            undo();
-
-        } else if (
-            key === "y" ||
-            (key === "z" && event.shiftKey)
-        ) {
-
-            event.preventDefault();
-
-            redo();
-
-        }
-
-        return;
-
-    }
-
-    if (event.altKey) return;
-
-    if (shortcuts[key]) {
-
-        selectTool(shortcuts[key]);
-
-    }
-
-});
-
-
-// ==========================================
-// 27. RESPONSIVE RESIZING
-// ==========================================
-
-window.addEventListener("resize", () => {
-
-    if (resizeFrame) {
-        cancelAnimationFrame(resizeFrame);
-    }
-
-    resizeFrame = requestAnimationFrame(() => {
-
-        resizeFrame = 0;
-
-        resizeCanvas();
-
-    });
-
-});
-
-
-// ==========================================
-// 28. INITIALIZATION
-// ==========================================
-
-resizeCanvas();
-
+// Initial state
+setupCanvas();
+saveHistory();
 selectTool("pen");
-
 updateHistoryButtons();
-
-closeToolMenu();
